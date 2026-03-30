@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}数据质量监控{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="glass-panel text-center py-4 shadow-sm" style="border-left: 5px solid #0984e3;">
+                <h1 class="display-3 fw-bold" style="color: #0984e3;">{{ stats.quality_score }}</h1>
+                <p class="text-secondary mb-0 fw-bold">数据质量总评分</p>
+                <div class="progress mx-5 mt-3" style="height: 8px; background-color: #f1f2f6;">
+                    <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated"
+                        style="width: {{ stats.quality_score }}%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="glass-panel h-100 shadow-sm">
+                <div class="border-bottom pb-2 mb-3">
+                    <h5 class="mb-0 fw-bold" style="color: #2f3542;"><i
+                            class="bi bi-layers-half text-primary me-2"></i>数据异常维度</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-4 text-center">
+                            <h3 class="fw-bold" style="color: #e17055;">{{ stats.missing_dep }}</h3>
+                            <small class="text-secondary fw-bold">出发地缺失</small>
+                        </div>
+                        <div class="col-4 text-center">
+                            <h3 class="fw-bold" style="color: #e17055;">{{ stats.missing_arr }}</h3>
+                            <small class="text-secondary fw-bold">目的地缺失</small>
+                        </div>
+                        <div class="col-4 text-center">
+                            <h3 class="fw-bold" style="color: #d63031;">{{ stats.missing_reason }}</h3>
+                            <small class="text-secondary fw-bold">无效延误原因</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="glass-panel shadow-sm">
+                <div class="border-bottom pb-2 mb-3">
+                    <h5 class="mb-0 fw-bold" style="color: #2f3542;"><i
+                            class="bi bi-shield-check text-success me-2"></i>数据治理建议</h5>
+                </div>
+                <div>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item bg-transparent border-light py-3">
+                            <i class="bi bi-info-circle-fill me-2 text-primary"></i>
+                            当前系统存储了 <span class="badge bg-primary-subtle text-primary px-3">{{ stats.total }}</span>
+                            条航班记录。
+                        </li>
+                        <li class="list-group-item bg-transparent border-light py-3">
+                            <i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>
+                            发现 <span class="text-danger fw-bold">{{ stats.missing_dep + stats.missing_arr }}</span>
+                            条记录存在城市信息不全，可能影响 <span class="text-primary">3D 航向渲染</span>。
+                        </li>
+                        <li class="list-group-item bg-transparent border-light py-3">
+                            <i class="bi bi-lightbulb-fill me-2 text-success"></i>
+                            <span class="fw-bold">建议：</span>定期通过手动或定时任务调用 <span
+                                class="badge bg-success-subtle text-success">ETL 引擎</span> 同步 AviationStack 最新数据以修正历史缺失。
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

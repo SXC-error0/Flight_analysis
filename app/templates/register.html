@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 80vh;">
+    <div class="col-md-4">
+        <div class="glass-panel shadow-lg">
+            <div class="text-center mb-4">
+                <i class="bi bi-person-plus text-success" style="font-size: 3rem;"></i>
+                <h3 class="mt-2 fw-bold">账号注册</h3>
+            </div>
+
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label fw-medium text-secondary">用户名</label>
+                    <input type="text" name="username" class="form-control" placeholder="设置您的登录账号" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-medium text-secondary">电子邮箱</label>
+                    <input type="email" name="email" class="form-control" placeholder="example@mail.com" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-medium text-secondary">密码</label>
+                    <input type="password" name="password" class="form-control" placeholder="设置您的登录密码" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-medium text-secondary">账号角色</label>
+                    <select class="form-select" name="role">
+                        <option value="user" selected>普通用户 (User)</option>
+                        <option value="admin">管理员 (Admin)</option>
+                    </select>
+                    <div class="form-text">注：毕设演示期间允许自主选择角色。</div>
+                </div>
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-success py-2 fw-bold">完成注册</button>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-link text-secondary btn-sm">已有账号？返回登录</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

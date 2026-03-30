@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}延误航班分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="glass-panel">
+                <h5 class="chart-title"><i class="bi bi-search text-primary me-2"></i> 实时延误航班检索中心</h5>
+                <form class="row g-3" method="GET" action="{{ url_for('main.delayed_flights') }}">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-secondary">航班号关键字</label>
+                        <input type="text" name="flight_no" class="form-control" placeholder="如: CA1234"
+                            value="{{ request.args.get('flight_no', '') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-secondary">出发枢纽</label>
+                        <select name="dep_city" class="form-select">
+                            <option value="">全部城市</option>
+                            {% for city in dep_cities %}
+                            <option value="{{ city }}" {% if request.args.get('dep_city')==city %}selected{% endif %}>{{
+                                city }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-secondary">到达目的地</label>
+                        <select name="arr_city" class="form-select">
+                            <option value="">全部城市</option>
+                            {% for city in arr_cities %}
+                            <option value="{{ city }}" {% if request.args.get('arr_city')==city %}selected{% endif %}>{{
+                                city }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100 shadow-sm"><i
+                                class="bi bi-filter me-2"></i>开始筛选延误数据</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Reason Ratio (Pie Chart) -->
+        <div class="col-md-6">
+            <div class="glass-panel text-center h-100">
+                <h5 class="chart-title justify-content-center"><i class="bi bi-pie-chart-fill text-danger me-2"></i>
+                    延误归因垂直领域分布</h5>
+                <div id="reasonChart" style="height: 350px;"></div>
+            </div>
+        </div>
+        <!-- Avg Delay by Airline (Bar Chart) -->
+        <div class="col-md-6">
+            <div class="glass-panel text-center h-100">
+                <h5 class="chart-title justify-content-center"><i class="bi bi-bar-chart-line-fill text-info me-2"></i>
+                    重点航司运行效率统计 (Min)</h5>
+                <div id="airlineChart" style="height: 350px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="glass-panel">
+                <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+                    <h5 class="chart-title mb-0"><i class="bi bi-list-stars text-warning me-2"></i> 今日深度延误航班动态观测墙</h5>
+                    <span class="badge bg-danger-subtle text-danger">阈值：延误 > 15 Min</span>
+                </div>
+                <div class="table-responsive table-custom">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>航班号</th>
+                                <th>执飞航司</th>
+                                <th>航线区段</th>
+                                <th>计划离港</th>
+                                <th>实时延误</th>
+                                <th>异常归因</th>
+                                <th>当前状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in flights %}
+                            <tr>
+                                <td><span class="text-primary fw-bold">{{ f.flight_number }}</span></td>
+                                <td>{{ f.airline }}</td>
+                                <td class="small">{{ f.departure_city }} → {{ f.arrival_city }}</td>
+                                <td class="text-secondary small">{{ f.scheduled_departure.strftime('%H:%M') if
+                                    f.scheduled_departure else '--:--' }}</td>
+                                <td><span class="fw-bold text-danger">{{ f.delay_minutes }} Min</span></td>
+                                <td class="small text-secondary">{{ f.delay_reason or '常规空中管制' }}</td>
+                                <td><span class="badge bg-warning-subtle text-warning-emphasis">{{ f.status }}</span>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-5 text-muted">目前尚未观测到符合此条件的延误数据</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-4 border-top pt-3">
+                    <nav>
+                        <ul class="pagination pagination-sm justify-content-end mb-0">
+                            {% if pagination.has_prev %}
+                            <li class="page-item"><a class="page-link"
+                                    href="{{ url_for('main.delayed_flights', page=pagination.prev_num, **request.args) }}">上一页</a>
+                            </li>
+                            {% endif %}
+                            <li class="page-item disabled"><span class="page-link">{{ pagination.page }} / {{
+                                    pagination.pages }}</span></li>
+                            {% if pagination.has_next %}
+                            <li class="page-item"><a class="page-link"
+                                    href="{{ url_for('main.delayed_flights', page=pagination.next_num, **request.args) }}">下一页</a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // 1. Reason Pie Chart
+        const reasonChart = echarts.init(document.getElementById('reasonChart'));
+        reasonChart.setOption({
+            backgroundColor: 'transparent',
+            tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+            series: [{
+                type: 'pie',
+                radius: ['45%', '70%'],
+                avoidLabelOverlap: false,
+                itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+                label: { show: false },
+                data: {{ reason_stats | tojson }}
+            }]
+        });
+
+    // 2. Airline Bar Chart
+    const airlineChart = echarts.init(document.getElementById('airlineChart'));
+    airlineChart.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: '10%', right: '5%', bottom: '15%', containLabel: false },
+        xAxis: { type: 'category', data: {{ airline_stats.names | tojson | safe }}, axisLabel: { color: '#57606f', interval: 0, rotate: 20 } },
+        yAxis: { type: 'value', axisLabel: { color: '#57606f' }, splitLine: { lineStyle: { type: 'dashed' } } },
+        series: [{
+            data: {{ airline_stats.chart_values | tojson | safe }},
+        type: 'bar',
+        itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: '#3498db' },
+                { offset: 1, color: '#2980b9' }
+            ]),
+            borderRadius: [4, 4, 0, 0]
+        }
+            }]
+        });
+
+    window.addEventListener('resize', () => {
+        reasonChart.resize();
+        airlineChart.resize();
+    });
+});
+</script>
+{% endblock %}

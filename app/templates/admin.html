@@ -1,0 +1,377 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Admin Controls -->
+    <div class="col-md-3">
+        <div class="glass-panel h-100">
+            <h5 class="mb-4 chart-title justify-content-center" style="color:#2f3542;">
+                <i class="bi bi-gear-fill text-primary"></i> 系统综合管理中心
+            </h5>
+
+            <div class="list-group list-group-flush bg-transparent" id="admin-tabs">
+                <a href="javascript:void(0)" onclick="switchTab('users')"
+                    class="list-group-item list-group-item-action bg-transparent text-primary fw-bold active border-0"
+                    id="tab-users">
+                    👤 平台用户群组管理
+                </a>
+                <a href="javascript:void(0)" onclick="switchTab('announcements')"
+                    class="list-group-item list-group-item-action bg-transparent text-secondary border-0"
+                    id="tab-announcements">
+                    📢 系统公告库管理
+                </a>
+                <a href="javascript:void(0)" onclick="switchTab('data')"
+                    class="list-group-item list-group-item-action bg-transparent text-secondary border-0" id="tab-data">
+                    📔 基础数据源维护
+                </a>
+                <a href="javascript:void(0)" onclick="switchTab('config')"
+                    class="list-group-item list-group-item-action bg-transparent text-secondary border-0"
+                    id="tab-config">
+                    📡 外部 API 接口配置
+                </a>
+            </div>
+
+            <hr class="my-4" style="border-color:#ced6e0;">
+            <a href="/logout" class="btn btn-outline-danger w-100 shadow-sm">
+                <i class="bi bi-arrow-return-left"></i> 退出管理模式
+            </a>
+        </div>
+    </div>
+
+    <!-- Management Portal -->
+    <div class="col-md-9">
+        <!-- User Management -->
+        <div id="panel-users" class="glass-panel h-100">
+            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom border-light pb-3">
+                <h5 class="chart-title mb-0" style="color:#2f3542;">
+                    <i class="bi bi-people-fill text-info"></i> 用户权限管控面板
+                </h5>
+                <button class="btn btn-sm btn-primary shadow-sm" onclick="Swal.fire('演示提示', '请通过注册页面新增用户', 'info')">
+                    <i class="bi bi-plus-lg"></i> 新增用户
+                </button>
+            </div>
+            <div class="table-responsive table-custom shadow-sm">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>UID</th>
+                            <th>用户名</th>
+                            <th>注册邮箱</th>
+                            <th>角色权限</th>
+                            <th>管理操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="user-table-body">
+                        <!-- Dynamic Content -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Announcements Management -->
+        <div id="panel-announcements" class="glass-panel h-100 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+                <h5 class="chart-title mb-0" style="color:#2f3542;">
+                    <i class="bi bi-megaphone-fill text-danger"></i> 系统公告库管理
+                </h5>
+                <button class="btn btn-sm btn-danger shadow-sm" data-bs-toggle="modal" data-bs-target="#addAnnModal">
+                    <i class="bi bi-plus-lg"></i> 发布新公告
+                </button>
+            </div>
+            <div class="table-responsive table-custom">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>发布时间</th>
+                            <th>标题</th>
+                            <th>类型</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ann-table-body">
+                        <!-- Dynamic Content -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Data Management -->
+        <div id="panel-data" class="glass-panel h-100 d-none">
+            <h5 class="chart-title mb-4 border-bottom pb-3" style="color:#2f3542;">
+                <i class="bi bi-database-fill-gear text-warning"></i> 基础数据维护中心
+            </h5>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card bg-light border-0 shadow-sm p-4 h-100">
+                        <h6>历史航班数据 (FlightData)</h6>
+                        <p class="text-muted small">清理数据库中缓存的实时航班快照，释放存储空间。</p>
+                        <button class="btn btn-danger btn-sm mt-auto" onclick="clearData('flight')">一键清空航班表</button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-light border-0 shadow-sm p-4 h-100">
+                        <h6>实时气象缓存 (WeatherData)</h6>
+                        <p class="text-muted small">重置各个核心枢纽机场的天气缓存。系统将在下次轮询时重新拉取。</p>
+                        <button class="btn btn-warning btn-sm mt-auto" onclick="clearData('weather')">初始化气象缓存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Config Management -->
+        <div id="panel-config" class="glass-panel h-100 d-none">
+            <h5 class="chart-title mb-4 border-bottom pb-3" style="color:#2f3542;">
+                <i class="bi bi-broadcast-pin text-success"></i> 外部 API 配置与健康监测
+            </h5>
+            <div id="config-loader" class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+            </div>
+            <div id="config-content" class="d-none">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-secondary">AviationStack API Key</label>
+                        <input type="text" id="cfg-aviation" class="form-control" readonly>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-secondary">Seniverse (心知天气) API Key</label>
+                        <input type="text" id="cfg-seniverse" class="form-control" readonly>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-secondary">Database URI</label>
+                        <input type="text" id="cfg-db" class="form-control" readonly>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-4 border-0 shadow-sm">
+                    <i class="bi bi-info-circle-fill me-2"></i> Seniverse API 已集成，当前作为系统主要气象数据源，提供精准的实时天气支持。
+                </div>
+                <button class="btn btn-success mt-3" onclick="updateConfig()">保存配置并重启服务</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Add Announcement Modal -->
+<div class="modal fade" id="addAnnModal" tabindex="-1" aria-labelledby="addAnnModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-3">
+            <div class="modal-header"
+                style="background: linear-gradient(135deg, #0984e3, #6c5ce7); color: white; border-radius: 12px 12px 0 0;">
+                <h5 class="modal-title fw-bold" id="addAnnModalLabel">
+                    <i class="bi bi-megaphone-fill me-2"></i>发布新系统公告
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                    aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-secondary">公告标题 <span
+                            class="text-danger">*</span></label>
+                    <input type="text" id="annTitle" class="form-control" placeholder="请输入公告标题（如：系统维护通知）"
+                        maxlength="100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-secondary">公告正文 <span
+                            class="text-danger">*</span></label>
+                    <textarea id="annContent" class="form-control" rows="5" placeholder="请输入公告正文内容..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold small text-secondary">公告类型</label>
+                    <select id="annType" class="form-select">
+                        <option value="public">📢 公开公告（所有用户可见）</option>
+                        <option value="admin">🔒 管理员通知（仅管理员可见）</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>取消
+                </button>
+                <button type="button" class="btn btn-danger shadow-sm px-4" onclick="submitAnn()">
+                    <i class="bi bi-send-fill me-1"></i>立即发布
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    const switchTab = (tab) => {
+        ['users', 'announcements', 'data', 'config'].forEach(t => {
+            const panel = document.getElementById(`panel-${t}`);
+            const tabEl = document.getElementById(`tab-${t}`);
+            if (panel) panel.classList.add('d-none');
+            if (tabEl) {
+                tabEl.classList.remove('active', 'text-primary', 'fw-bold');
+                tabEl.classList.add('text-secondary');
+            }
+        });
+        const activePanel = document.getElementById(`panel-${tab}`);
+        const activeTab = document.getElementById(`tab-${tab}`);
+        if (activePanel) activePanel.classList.remove('d-none');
+        if (activeTab) {
+            activeTab.classList.add('active', 'text-primary', 'fw-bold');
+            activeTab.classList.remove('text-secondary');
+        }
+
+        if (tab === 'users') loadUsers();
+        if (tab === 'announcements') loadAnnouncements();
+        if (tab === 'config') loadConfig();
+    };
+
+    const loadAnnouncements = async () => {
+        try {
+            const res = await fetch('/api/admin/announcements');
+            const anns = await res.json();
+            const tbody = document.getElementById('ann-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = anns.map(a => `
+                <tr>
+                    <td class="small text-secondary">${new Date(a.created_at).toLocaleString()}</td>
+                    <td><span class="fw-bold">${a.title}</span></td>
+                    <td><span class="badge bg-${a.type === 'public' ? 'info' : 'primary'}">${a.type}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteAnn(${a.id})">删除</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) { console.error('Load announcements failed', e); }
+    };
+
+    const deleteAnn = async (id) => {
+        if (!confirm('确定撤回此公告？')) return;
+        const res = await fetch(`/api/admin/announcements/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            Swal.fire('已撤回!', '公告已从前端公示板移除', 'success');
+            loadAnnouncements();
+        }
+    };
+
+    const submitAnn = async () => {
+        const title = document.getElementById('annTitle').value;
+        const content = document.getElementById('annContent').value;
+        const type = document.getElementById('annType').value;
+
+        if (!title || !content) {
+            Swal.fire('信息不完整', '请填写标题和正文', 'warning');
+            return;
+        }
+
+        const res = await fetch('/api/admin/announcements', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content, type })
+        });
+
+        if (res.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('addAnnModal')).hide();
+            Swal.fire('发布成功!', '新公告已即时生效', 'success');
+            loadAnnouncements();
+            // Clear inputs
+            document.getElementById('annTitle').value = '';
+            document.getElementById('annContent').value = '';
+        }
+    };
+
+    const loadUsers = async () => {
+        try {
+            const res = await fetch('/api/admin/users');
+            const users = await res.json();
+            const tbody = document.getElementById('user-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = users.map(u => `
+                <tr>
+                    <td class="fw-bold">${u.id}</td>
+                    <td>${u.username}</td>
+                    <td class="text-secondary">${u.email}</td>
+                    <td><span class="badge bg-${u.role === 'admin' ? 'danger' : 'primary'}">${u.role}</span></td>
+                    <td>
+                        ${u.id !== {{ current_user.id }} ?`
+                            <button class="btn btn-sm btn-outline-info" onclick="changeRole(${u.id}, '${u.role === 'admin' ? 'user' : 'admin'}')">切换角色</button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${u.id})">删除</button>
+                        ` : '<span class="text-muted small">当前账号</span>'
+    }
+                    </td >
+                </tr >
+        `).join('');
+        } catch (e) { console.error('Load users failed', e); }
+    };
+
+    const deleteUser = (id) => {
+        Swal.fire({
+            title: '确认删除?',
+            text: "该操作不可撤销",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: '立即删除'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                const res = await fetch('/api/admin/users/' + id, { method: 'DELETE' });
+                if (res.ok) {
+                    Swal.fire('已删除!', '用户已从系统中移除', 'success');
+                    loadUsers();
+                } else {
+                    Swal.fire('错误', '删除失败', 'error');
+                }
+            }
+        });
+    };
+
+    const changeRole = async (id, role) => {
+        const res = await fetch('/api/admin/users/' + id + '/role', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role })
+        });
+        if (res.ok) {
+            Swal.fire('成功!', '用户角色已更新', 'success');
+            loadUsers();
+        } else {
+            Swal.fire('错误', '角色更新失败', 'error');
+        }
+    };
+
+    const clearData = (type) => {
+        Swal.fire({
+            title: `清空 ${ type } 数据 ?`,
+            text: "此操作将永久抹除所有相关历史记录",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '确认清空'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                const res = await fetch('/api/admin/data/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({type})
+                });
+                if (res.ok) Swal.fire('完成!', '数据已清理', 'success');
+            }
+        });
+    };
+
+    const loadConfig = async () => {
+        try {
+            document.getElementById('config-loader').classList.remove('d-none');
+            document.getElementById('config-content').classList.add('d-none');
+            const res = await fetch('/api/admin/config');
+            const data = await res.json();
+            document.getElementById('cfg-aviation').value = data.AVIATION_STACK_KEY;
+            document.getElementById('cfg-seniverse').value = data.SENIVERSE_KEY || '已在后端环境变量中配置';
+            document.getElementById('cfg-db').value = data.SQLALCHEMY_DATABASE_URI;
+            document.getElementById('config-loader').classList.add('d-none');
+            document.getElementById('config-content').classList.remove('d-none');
+        } catch (e) { console.error('Load config failed', e); }
+    };
+
+    const updateConfig = () => {
+        Swal.fire('演示模式', '毕设演示期间暂不支持在线修改配置文件，请联系管理员手动修改 config.py', 'info');
+    };
+
+    // Initial Load
+    window.onload = () => loadUsers();
+</script>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}气象延误分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="glass-panel">
+                <h5 class="chart-title"><i class="bi bi-cloud-lightning-rain-fill text-primary"></i> 气象导致延误查询中心</h5>
+                <form class="row g-3" method="GET" action="{{ url_for('main.weather_delays') }}">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-secondary">航班号关键词</label>
+                        <input type="text" name="flight_no" class="form-control" placeholder="搜索航班号..."
+                            value="{{ request.args.get('flight_no', '') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-secondary">目的地城市</label>
+                        <select name="arr_city" class="form-select">
+                            <option value="">全部相关城市</option>
+                            {% for city in arr_cities %}
+                            <option value="{{ city }}" {% if request.args.get('arr_city')==city %}selected{% endif %}>{{
+                                city }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100 shadow-sm"><i
+                                class="bi bi-search me-2"></i>分析气象影响</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Weather Trend (Line Chart) -->
+        <div class="col-md-8">
+            <div class="glass-panel text-center h-100">
+                <h5 class="chart-title justify-content-center"><i class="bi bi-graph-up-arrow text-warning"></i>
+                    24小时气象延误波动趋势态势图</h5>
+                <div id="trendChart" style="height: 350px;"></div>
+            </div>
+        </div>
+        <!-- City Weather Stats (Bar Chart) -->
+        <div class="col-md-4">
+            <div class="glass-panel text-center h-100">
+                <h5 class="chart-title justify-content-center"><i class="bi bi-geo-alt-fill text-info"></i> 受天气影响Top城市分布
+                </h5>
+                <div id="cityChart" style="height: 350px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="glass-panel">
+                <h5 class="chart-title mb-4"><i class="bi bi-list-task text-primary"></i> 气象影响航班实时监测明细</h5>
+                <div class="table-responsive table-custom">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>航班号</th>
+                                <th>目的地</th>
+                                <th>天气状况 / 延误归因</th>
+                                <th>计划起飞时间</th>
+                                <th>延误时长</th>
+                                <th>气象要素 (风速/能见度)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in flights %}
+                            <tr>
+                                <td><span class="text-primary fw-bold">{{ f.flight_number }}</span></td>
+                                <td>{{ f.arrival_city }}</td>
+                                <td><i class="bi bi-cloud-haze2 text-info me-1"></i> {{ f.delay_reason }}</td>
+                                <td class="text-secondary small">{{ f.scheduled_departure.strftime('%Y-%m-%d %H:%M') if
+                                    f.scheduled_departure else '--:--' }}</td>
+                                <td><span class="badge bg-warning-subtle text-warning-emphasis">{{ f.delay_minutes }}
+                                        Min</span></td>
+                                <td class="small text-secondary">风速: 12m/s | 能见度: 1.2km</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-muted">暂无受天气影响的延误数据记录</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // 1. Trend Line Chart
+        const trendChart = echarts.init(document.getElementById('trendChart'));
+        trendChart.setOption({
+            backgroundColor: 'transparent',
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: {{ trend_stats.hours | tojson | safe }}, axisLabel: { color: '#57606f' } },
+        yAxis: { type: 'value', name: '平均延误(分)', axisLabel: { color: '#57606f' }, splitLine: { lineStyle: { type: 'dashed' } } },
+        series: [{
+            data: {{ trend_stats.chart_values | tojson | safe }},
+        type: 'line',
+        smooth: true,
+        areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(255, 193, 7, 0.3)' },
+                { offset: 1, color: 'rgba(255, 193, 7, 0)' }
+            ])
+        },
+        itemStyle: { color: '#ffc107', width: 3 }
+            }]
+        });
+
+    // 2. City Bar Chart
+    const cityChart = echarts.init(document.getElementById('cityChart'));
+    cityChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis' },
+        grid: { left: '15%', right: '5%', bottom: '10%' },
+        xAxis: { type: 'value', axisLabel: { color: '#57606f' }, splitLine: { show: false } },
+        yAxis: { type: 'category', data: {{ city_stats.names | list | reverse | list | tojson | safe }}, axisLabel: { color: '#2c3e50', fontWeight: 'bold' } },
+        series: [{
+            data: {{ city_stats.chart_values | list | reverse | list | tojson | safe }},
+        type: 'bar',
+        itemStyle: {
+            color: '#f39c12',
+            borderRadius: [0, 4, 4, 0]
+        }
+            }]
+        });
+
+    window.addEventListener('resize', () => {
+        trendChart.resize();
+        cityChart.resize();
+    });
+});
+</script>
+{% endblock %}

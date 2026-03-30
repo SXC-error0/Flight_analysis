@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Prediction Form -->
+    <div class="col-md-5">
+        <div class="glass-panel" style="height: 100%;">
+            <h5 class="chart-title"><i class="bi bi-robot text-primary"></i> 航班延误 AI 在线预测引擎</h5>
+            <div class="alert alert-info border-info" role="alert" style="font-size:0.85rem;">
+                本引擎基于 Scikit-learn 的 Random Forest 算法预训练模型，并尝试调用 Local LLM API 进行增强推理。
+            </div>
+            <form id="predict-form">
+                <div class="mb-3">
+                    <label class="form-label" style="color:#57606f;font-weight:600;">起飞城市/机场</label>
+                    <select class="form-select" id="dep-city-select" required>
+                        <option value="">请选择起飞城市</option>
+                        {% for city in dep_cities %}
+                        <option value="{{ city }}">{{ city }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="color:#57606f;font-weight:600;">降落城市/机场</label>
+                    <select class="form-select" id="arr-city-select" required>
+                        <option value="">请选择降落城市</option>
+                        {% for city in arr_cities %}
+                        <option value="{{ city }}">{{ city }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="color:#57606f;font-weight:600;">航班班次</label>
+                    <select class="form-select" id="flight-no-select" required>
+                        <option value="">请选择航班班次</option>
+                        {% for f in flight_nos %}
+                        <option value="{{ f }}">{{ f }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="color:#57606f;font-weight:600;">出发日期与时间</label>
+                    <input type="datetime-local" class="form-control" required>
+                </div>
+                <button type="button" class="btn btn-outline-primary w-100 mt-3 fw-bold" onclick="simulatePrediction()">
+                    启动延误概率计算模型
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Prediction Result & SHAP Analysis -->
+    <div class="col-md-7">
+        <div class="glass-panel text-center"
+            style="height: 100%; display: flex; flex-direction: column; justify-content: center;">
+            <div id="prediction-result" style="display: none;">
+                <h3 style="color:#2f3542;font-weight:700;">航班 <span class="text-primary"
+                        id="res-flight-no">CA1829</span> 预测结果</h3>
+                <div class="display-1 fw-bold mt-4 text-danger" id="prob-num">78%</div>
+                <p class="text-secondary mt-2 fs-5" id="res-summary">发生大幅延误或取消的概率极高</p>
+                <p class="text-dark mt-3 fw-medium">预计晚点区间：<strong class="text-danger" id="res-range">60 - 120
+                        分钟</strong></p>
+
+                <hr class="my-4" style="border-color:#ced6e0;">
+
+                <h6 class="mb-3 text-start" style="color:#57606f;font-weight:600;"><i class="bi bi-list-check"></i>
+                    归因特征重要度拆解 (Feature Importance)</h6>
+                <div id="feature-importance-container">
+                    <!-- Dynamic Progress Bars -->
+                </div>
+            </div>
+
+            <div id="prediction-placeholder">
+                <i class="bi bi-cpu display-1 text-secondary"></i>
+                <h4 class="mt-4" style="color:#57606f;">等待输入特征参数...</h4>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="prediction-loading" style="display: none;">
+                <div class="spinner-border text-info" style="width: 4rem; height: 4rem;" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <h4 class="mt-4" style="color:#58a6ff;">模型推理中，调用模型 API...</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="glass-panel text-center">
+            <h5 class="chart-title justify-content-center"><i class="bi bi-cloud-haze-fill text-info"></i>
+                天气与延误率双轴联动分析走势</h5>
+            <div id="weather-correlation" style="width:100%; height:400px;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function simulatePrediction() {
+        document.getElementById('prediction-placeholder').style.display = 'none';
+        document.getElementById('prediction-result').style.display = 'none';
+        document.getElementById('prediction-loading').style.display = 'block';
+
+        const flightNo = document.getElementById('flight-no-select').value;
+        const depCity = document.getElementById('dep-city-select').value;
+        const arrCity = document.getElementById('arr-city-select').value;
+
+        if (!flightNo || !depCity || !arrCity) {
+            alert("请完整选择起降城市与航班号！");
+            return;
+        }
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    flight_no: flightNo,
+                    dep_city: depCity,
+                    arr_city: arrCity,
+                    planned_time: new Date().toISOString()
+                })
+            });
+            const data = await response.json();
+
+            document.getElementById('prediction-loading').style.display = 'none';
+            document.getElementById('prediction-result').style.display = 'block';
+
+            if (data.error) {
+                alert("预测失败: " + data.message);
+                return;
+            }
+
+            // Populate results
+            document.getElementById('res-flight-no').textContent = flightNo;
+            document.getElementById('prob-num').textContent = data.probability_percentage + '%';
+            document.getElementById('res-summary').textContent = data.analysis_summary;
+            document.getElementById('res-range').textContent = data.delay_range_minutes + ' 分钟';
+
+            const featureContainer = document.getElementById('feature-importance-container');
+            featureContainer.innerHTML = '';
+
+            const colors = ['bg-danger', 'bg-warning text-dark', 'bg-info text-dark', 'bg-secondary text-light'];
+
+            data.key_factors.forEach((factor, index) => {
+                const colorClass = colors[index % colors.length];
+                const width = factor.impact_percentage;
+                featureContainer.innerHTML += `
+                    <div class="progress mb-3" style="height: 25px; background-color: #f1f2f6; border-radius: 6px;">
+                        <div class="progress-bar ${colorClass} text-start ps-2" role="progressbar" 
+                            style="width: ${width}%; font-weight:600;" 
+                            aria-valuenow="${width}" aria-valuemin="0" aria-valuemax="100">
+                            ${factor.factor} (${width}%)
+                        </div>
+                    </div>
+                `;
+            });
+
+        } catch (error) {
+            console.error('Error fetching prediction:', error);
+            document.getElementById('prediction-loading').style.display = 'none';
+            alert('获取预测结果时发生网络错误。');
+        }
+    }
+
+    // Correlation Chart
+    const initWeatherCorrelation = () => {
+        const chart = echarts.init(document.getElementById('weather-correlation'));
+        chart.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'cross', crossStyle: { color: '#a4b0be' } } },
+            legend: { data: ['平均降水量(mm)', '平均风速(m/s)', '平均延误时长(分钟)'], textStyle: { color: '#2f3542' } },
+            xAxis: [
+                { type: 'category', data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'], axisPointer: { type: 'shadow' }, axisLabel: { color: '#57606f' }, splitLine: { show: false } }
+            ],
+            yAxis: [
+                { type: 'value', name: '气象指标', min: 0, max: 250, interval: 50, axisLabel: { formatter: '{value}', color: '#57606f' }, nameTextStyle: { color: '#2f3542' }, splitLine: { lineStyle: { color: '#f1f2f6' } } },
+                { type: 'value', name: '延误时长', min: 0, max: 100, interval: 20, axisLabel: { formatter: '{value} min', color: '#57606f' }, nameTextStyle: { color: '#2f3542' }, splitLine: { show: false } }
+            ],
+            series: [
+                { name: '平均降水量(mm)', type: 'bar', itemStyle: { color: '#74b9ff' }, data: [2.6, 5.9, 9.0, 26.4, 28.7, 70.7, 175.6, 182.2, 48.7, 18.8, 6.0, 2.3] },
+                { name: '平均风速(m/s)', type: 'line', itemStyle: { color: '#a29bfe' }, lineStyle: { width: 3 }, yAxisIndex: 0, data: [2.0, 2.2, 3.3, 4.5, 6.3, 10.2, 20.3, 23.4, 13.0, 3.5, 2.0, 1.8] },
+                { name: '平均延误时长(分钟)', type: 'line', yAxisIndex: 1, itemStyle: { color: '#ff7675' }, lineStyle: { width: 4 }, smooth: true, data: [15, 12, 18, 25, 30, 45, 95, 85, 40, 20, 15, 12] }
+            ]
+        });
+    };
+    initWeatherCorrelation();
+</script>
+{% endblock %}

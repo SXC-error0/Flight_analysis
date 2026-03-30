@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Advanced Search Panel -->
+    <div class="col-12">
+        <div class="glass-panel">
+            <h5 class="chart-title"><i class="bi bi-search text-primary"></i> 多维航班数据检索中心</h5>
+            <form id="search-form" class="row border-bottom border-light pb-3 mb-3" method="GET"
+                action="{{ url_for('main.analysis') }}">
+                <div class="col-md-2 mb-2">
+                    <label class="form-label" style="color:#57606f;font-size:0.85rem;font-weight:600;">航班班次</label>
+                    <input type="text" name="flight_no" class="form-control" placeholder="例如: CA1829"
+                        value="{{ request.args.get('flight_no', '') }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label" style="color:#57606f;font-size:0.85rem;font-weight:600;">出发城市</label>
+                    <select class="form-select" id="dep-city-select" name="dep_city">
+                        <option value="">全部</option>
+                        {% for city in dep_cities %}
+                        <option value="{{ city }}" {% if request.args.get('dep_city')==city %}selected{% endif %}>{{
+                            city }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label" style="color:#57606f;font-size:0.85rem;font-weight:600;">到达城市</label>
+                    <select class="form-select" id="arr-city-select" name="arr_city">
+                        <option value="">全部</option>
+                        {% for city in arr_cities %}
+                        <option value="{{ city }}" {% if request.args.get('arr_city')==city %}selected{% endif %}>{{
+                            city }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label" style="color:#57606f;font-size:0.85rem;font-weight:600;">航空公司</label>
+                    <select class="form-select" name="airline">
+                        <option value="">全部航司</option>
+                        {% for airline in airlines %}
+                        <option value="{{ airline }}" {% if request.args.get('airline')==airline %}selected{% endif %}>
+                            {{ airline }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 mb-2 d-none">
+                    <label class="form-label" style="color:#57606f;font-size:0.85rem;font-weight:600;">日期范围</label>
+                    <input type="date" class="form-control">
+                </div>
+                <!-- 隐藏的 CSV/Excel 文件上传控件 -->
+                <input type="file" id="csv-upload-input" accept=".csv, .xlsx, .xls" class="d-none">
+
+                <div class="col-md-4 mb-2 d-flex align-items-end flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1 shadow-sm" id="btn-search">开始检索</button>
+                    <button type="button" class="btn btn-outline-info flex-grow-1 shadow-sm" id="btn-import-trigger"
+                        title="导入真实航班 CSV/Excel 数据">
+                        <i class="bi bi-file-earmark-arrow-up"></i> 导入数据
+                    </button>
+                    <a href="{{ url_for('main.export_flights', **request.args) }}"
+                        class="btn btn-outline-success flex-grow-1 shadow-sm" id="btn-export" title="导出为 Excel 报表"><i
+                            class="bi bi-file-earmark-spreadsheet"></i> 导出数据</a>
+                </div>
+            </form>
+
+            <div class="table-responsive table-custom shadow-sm mb-3">
+                <table class="table table-hover mb-0" style="font-size:0.9rem;">
+                    <thead>
+                        <tr>
+                            <th>航班班次</th>
+                            <th>航空公司</th>
+                            <th>出发城市</th>
+                            <th>到达城市</th>
+                            <th>机型</th>
+                            <th>起飞机场</th>
+                            <th>降落机场</th>
+                            <th>计划起飞时间</th>
+                            <th>延误时长(分)</th>
+                            <th>状态</th>
+                            <th>延误原因</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for flight in flights %}
+                        <tr>
+                            <td class="fw-bold">{{ flight.flight_number }}</td>
+                            <td><span class="badge"
+                                    style="background-color: #f1f2f6; color: #2f3542; border: 1px solid #ced6e0;">{{
+                                    flight.airline }}</span>
+                            </td>
+                            <td>{{ flight.departure_city }}</td>
+                            <td>{{ flight.arrival_city }}</td>
+                            <td class="text-secondary">{{ flight.aircraft_type }}</td>
+                            <td>{{ flight.departure_airport or flight.departure_city }}机场</td>
+                            <td>{{ flight.arrival_airport or flight.arrival_city }}机场</td>
+                            <td>{{ flight.scheduled_departure.strftime('%Y-%m-%d %H:%M') if flight.scheduled_departure
+                                else '-' }}</td>
+                            <td
+                                class="{% if flight.delay_minutes > 60 %}text-danger fw-bold{% elif flight.delay_minutes > 0 %}text-warning{% else %}text-success fw-bold{% endif %}">
+                                {{ flight.delay_minutes }}
+                            </td>
+                            <td>
+                                {% if flight.status == '准点' %}
+                                <span class="badge bg-success">准点</span>
+                                {% elif flight.status == '取消' %}
+                                <span class="badge bg-secondary">取消</span>
+                                {% elif flight.delay_minutes > 60 %}
+                                <span class="badge bg-danger">严重延误</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">轻度晚点</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ flight.delay_reason or '-' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="11" class="text-center text-secondary py-4">无匹配的航班数据。</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <nav aria-label="Page navigation">
+                {% set view_args = request.args.to_dict() %}
+                {% set _ = view_args.pop('page', None) %}
+                <ul class="pagination pagination-sm justify-content-end mb-0" id="pagination-controls">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link"
+                            href="{% if pagination.has_prev %}{{ url_for('main.analysis', page=pagination.prev_num, **view_args) }}{% else %}#{% endif %}">上一页</a>
+                    </li>
+
+                    {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2)
+                    %}
+                    {% if page_num %}
+                    <li class="page-item {% if pagination.page == page_num %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('main.analysis', page=page_num, **view_args) }}">{{
+                            page_num }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                    {% endfor %}
+
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link"
+                            href="{% if pagination.has_next %}{{ url_for('main.analysis', page=pagination.next_num, **view_args) }}{% else %}#{% endif %}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Macro Delay Charts -->
+    <div class="col-md-6">
+        <div class="glass-panel text-center">
+            <h5 class="chart-title justify-content-center"><i class="bi bi-bar-chart-fill text-warning"></i> 机场准点率 /
+                延误率 概览排行榜</h5>
+            <div id="chart-punctuality" style="width: 100%; height: 350px;"></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="glass-panel text-center">
+            <h5 class="chart-title justify-content-center"><i class="bi bi-graph-up text-danger"></i> 24小时延误趋势分析折线图</h5>
+            <div id="chart-trend" style="width: 100%; height: 350px;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-12">
+        <div class="glass-panel text-center">
+            <h5 class="chart-title justify-content-center"><i class="bi bi-airplane-engines-fill text-info"></i>
+                航空公司航班数量与延误散点气泡分布</h5>
+            <div id="chart-scatter" style="width: 100%; height: 400px;"></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const initCharts = () => {
+        // Punctuality Bar Chart
+        const punctualityChart = echarts.init(document.getElementById('chart-punctuality'));
+        punctualityChart.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            legend: { top: '5%', textStyle: { color: '#2f3542' } },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'value', axisLabel: { color: '#57606f' }, splitLine: { lineStyle: { color: '#f1f2f6' } } },
+            yAxis: { type: 'category', data: {{ airport_stats.names | tojson }}, axisLabel: { color: '#2f3542', fontWeight: 600 } },
+    series: [
+        {
+            name: '准点航班', type: 'bar', stack: 'total', label: { show: true }, emphasis: { focus: 'series' },
+            itemStyle: { color: '#2ed573' }, data: {{ airport_stats.on_time | tojson }}
+                },
+        {
+            name: '延误航班', type: 'bar', stack: 'total', label: { show: true }, emphasis: { focus: 'series' },
+            itemStyle: { color: '#ff4757' }, data: {{ airport_stats.delayed | tojson }}
+                }
+    ]
+        });
+
+    // 24H Trend Line Chart
+    const trendChart = echarts.init(document.getElementById('chart-trend'));
+    trendChart.setOption({
+        tooltip: { trigger: 'axis', formatter: '{b}<br/>{a0}: {c0}%' },
+        legend: { data: ['实际延误率'], textStyle: { color: '#2f3542' } },
+        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+        xAxis: { type: 'category', boundaryGap: false, data: {{ trend_stats.hours | tojson }}, axisLabel: { color: '#57606f' } },
+        yAxis: { type: 'value', axisLabel: { color: '#57606f', formatter: '{value} %' }, splitLine: { lineStyle: { color: '#f1f2f6' } } },
+        series: [
+        { name: '实际延误率', type: 'line', stack: 'Total', smooth: true, areaStyle: { opacity: 0.15, color: '#ffa502' }, lineStyle: { color: '#ffa502', width: 3 }, data: {{ trend_stats.delay_rates | tojson }} }
+    ]
+        });
+
+    // Scatter Bubble Chart
+    const scatterChart = echarts.init(document.getElementById('chart-scatter'));
+    scatterChart.setOption({
+        tooltip: {
+            trigger: 'item',
+            formatter: function (params) {
+                return params.seriesName + '<br/>航司: ' + params.data[3] + '<br/>总执飞数: ' + params.data[0] + '<br/>平均延误: ' + params.data[1] + '分钟';
+            }
+        },
+        xAxis: { name: '总执飞航班数', nameTextStyle: { color: '#57606f' }, splitLine: { lineStyle: { color: '#f1f2f6' } }, axisLabel: { color: '#57606f' } },
+        yAxis: { name: '平均延误时长(分钟)', nameTextStyle: { color: '#57606f' }, splitLine: { lineStyle: { color: '#f1f2f6' } }, axisLabel: { color: '#57606f' } },
+        series: [{
+            name: '航司综合表现',
+            type: 'scatter',
+            symbolSize: function (data) { return data[2]; },
+            itemStyle: { color: 'rgba(9, 132, 227, 0.7)', shadowBlur: 10, shadowColor: 'rgba(9, 132, 227, 0.2)' },
+            data: {{ scatter_stats | tojson }},
+        label: { show: true, formatter: function (param) { return param.data[3]; }, position: 'top', color: '#2f3542', fontWeight: 600 }
+        }]
+    });
+    };
+
+    initCharts();
+    window.addEventListener('resize', () => {
+        echarts.getInstanceByDom(document.getElementById('chart-punctuality'))?.resize();
+        echarts.getInstanceByDom(document.getElementById('chart-trend'))?.resize();
+        echarts.getInstanceByDom(document.getElementById('chart-scatter'))?.resize();
+    });
+
+    // JS for form search button loading state
+    document.getElementById('search-form').addEventListener('submit', function () {
+        const btn = document.getElementById('btn-search');
+        setTimeout(() => {
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 检索中...';
+            btn.disabled = true;
+        }, 10);
+    });
+
+    // CSV/Excel Import handling
+    const uploadInput = document.getElementById('csv-upload-input');
+    document.getElementById('btn-import-trigger').addEventListener('click', function () {
+        uploadInput.click();
+    });
+
+    uploadInput.addEventListener('change', async function () {
+        if (this.files && this.files.length > 0) {
+            const file = this.files[0];
+            const btn = document.getElementById('btn-import-trigger');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 导入中...';
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('{{ url_for("main.import_flights") }}', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert('导入成功！共计导入 ' + result.imported_count + ' 条数据。页面即将刷新。');
+                    window.location.reload();
+                } else {
+                    alert('导入失败: ' + result.error);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('网络异常，导入请求失败。');
+            } finally {
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+                this.value = ''; // Reset input
+            }
+        }
+    });
+
+</script>
+{% endblock %}
